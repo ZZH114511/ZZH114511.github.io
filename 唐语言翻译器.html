@@ -1,0 +1,2305 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>唐语言翻译器 · 糖码 UTF-8 三进制转换台</title>
+  <style>
+    :root {
+      --bg-page: #FAF6F0;
+      --bg-glow-1: rgba(245, 158, 11, 0.10);
+      --bg-glow-2: rgba(225, 29, 72, 0.06);
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F5EFE6;
+      --bg-input: #FCFBF9;
+      --bg-hover: #EFE7DB;
+      --border-color: #E6DDD0;
+      --border-strong: #D4C6B4;
+      --text-primary: #1F1A16;
+      --text-secondary: #5C5349;
+      --text-muted: #8E8376;
+      --accent: #D97706;
+      --accent-hover: #B45309;
+      --accent-soft: #FEF3C7;
+      --accent-text: #92400E;
+
+      /* 码表三色：你=0, 个=1, 糖=2 */
+      --trit-0-fg: #0F766E;
+      --trit-0-bg: #CCFBF1;
+      --trit-0-border: #99F6E4;
+
+      --trit-1-fg: #B45309;
+      --trit-1-bg: #FEF3C7;
+      --trit-1-border: #FDE68A;
+
+      --trit-2-fg: #BE123C;
+      --trit-2-bg: #FFE4E6;
+      --trit-2-border: #FECDD3;
+
+      --danger-fg: #B91C1C;
+      --danger-bg: #FEF2F2;
+      --danger-border: #FECACA;
+
+      --success-fg: #047857;
+      --success-bg: #ECFDF5;
+      --success-border: #A7F3D0;
+
+      --info-fg: #1D4ED8;
+      --info-bg: #EFF6FF;
+      --info-border: #BFDBFE;
+
+      --shadow-card: 0 12px 32px -12px rgba(92, 60, 24, 0.09), 0 2px 6px rgba(92, 60, 24, 0.04);
+      --shadow-sm: 0 2px 6px rgba(92, 60, 24, 0.06);
+      --radius-xl: 20px;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 8px;
+
+      --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg-page: #13110F;
+      --bg-glow-1: rgba(245, 158, 11, 0.09);
+      --bg-glow-2: rgba(244, 63, 94, 0.06);
+      --bg-surface: #1C1916;
+      --bg-subtle: #25211D;
+      --bg-input: #171412;
+      --bg-hover: #2F2A25;
+      --border-color: #302A24;
+      --border-strong: #443C34;
+      --text-primary: #F5F0E8;
+      --text-secondary: #B5ABA0;
+      --text-muted: #7D746A;
+      --accent: #F59E0B;
+      --accent-hover: #D97706;
+      --accent-soft: rgba(245, 158, 11, 0.16);
+      --accent-text: #FCD34D;
+
+      --trit-0-fg: #5EEAD4;
+      --trit-0-bg: rgba(20, 184, 166, 0.16);
+      --trit-0-border: rgba(45, 212, 191, 0.30);
+
+      --trit-1-fg: #FCD34D;
+      --trit-1-bg: rgba(245, 158, 11, 0.16);
+      --trit-1-border: rgba(251, 191, 36, 0.30);
+
+      --trit-2-fg: #FDA4AF;
+      --trit-2-bg: rgba(244, 63, 94, 0.16);
+      --trit-2-border: rgba(251, 113, 133, 0.30);
+
+      --danger-fg: #FCA5A5;
+      --danger-bg: rgba(220, 38, 38, 0.14);
+      --danger-border: rgba(248, 113, 113, 0.30);
+
+      --success-fg: #6EE7B7;
+      --success-bg: rgba(16, 185, 129, 0.14);
+      --success-border: rgba(52, 211, 153, 0.30);
+
+      --info-fg: #93C5FD;
+      --info-bg: rgba(59, 130, 246, 0.14);
+      --info-border: rgba(96, 165, 250, 0.30);
+
+      --shadow-card: 0 16px 36px -12px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.25);
+      --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.30);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-page);
+      background-image:
+        radial-gradient(circle at 12% 10%, var(--bg-glow-1), transparent 42%),
+        radial-gradient(circle at 88% 16%, var(--bg-glow-2), transparent 38%);
+      background-attachment: fixed;
+      color: var(--text-primary);
+      line-height: 1.6;
+      min-height: 100vh;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 28px 20px 56px;
+    }
+
+    /* 顶部栏 */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-logo {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #F59E0B 0%, #D97706 55%, #BE123C 100%);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 800;
+      box-shadow: 0 8px 18px -6px rgba(217, 119, 6, 0.45);
+      user-select: none;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      border: 1px solid rgba(217, 119, 6, 0.22);
+    }
+
+    .brand-subtitle {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .codebook-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: 999px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .codebook-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-right: 2px;
+      font-weight: 600;
+    }
+
+    .trit-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-family: var(--font-sans);
+    }
+
+    .trit-pill code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      opacity: 0.9;
+    }
+
+    .trit-0 {
+      color: var(--trit-0-fg);
+      background: var(--trit-0-bg);
+      border: 1px solid var(--trit-0-border);
+    }
+
+    .trit-1 {
+      color: var(--trit-1-fg);
+      background: var(--trit-1-bg);
+      border: 1px solid var(--trit-1-border);
+    }
+
+    .trit-2 {
+      color: var(--trit-2-fg);
+      background: var(--trit-2-bg);
+      border: 1px solid var(--trit-2-border);
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 38px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: all 0.18s ease;
+      font-family: inherit;
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    /* 主工作台卡片 */
+    .workbench-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      margin-bottom: 22px;
+    }
+
+    /* 顶部模式切换栏 */
+    .workbench-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-color);
+      flex-wrap: wrap;
+    }
+
+    .mode-tabs {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-surface);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      gap: 4px;
+    }
+
+    .mode-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mode-tab:hover {
+      color: var(--text-primary);
+    }
+
+    .mode-tab.active {
+      background: var(--accent);
+      color: #FFFFFF;
+      box-shadow: 0 2px 8px rgba(217, 119, 6, 0.30);
+    }
+
+    .swap-dir-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.22s ease;
+    }
+
+    .swap-dir-btn:hover {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .swap-dir-btn.rotated svg {
+      transform: rotate(180deg);
+    }
+
+    .swap-dir-btn svg {
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .preset-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .chip-btn {
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .chip-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .chip-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+
+    /* 双栏主体 */
+    .translator-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      min-height: 340px;
+    }
+
+    @media (max-width: 880px) {
+      .translator-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border-color);
+      min-height: 50px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .panel-dot.output-dot {
+      background: #10B981;
+    }
+
+    .panel-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .panel-tag {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+      padding: 1px 8px;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+
+    .panel-tools {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tool-btn {
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+
+    .tool-btn:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .tool-btn.primary-tool {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+
+    .tool-btn.primary-tool:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .format-select {
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .format-select:focus {
+      border-color: var(--accent);
+    }
+
+    /* 输入输出编辑区 */
+    .editor-wrap {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-input);
+    }
+
+    textarea.editor-textarea {
+      width: 100%;
+      flex: 1;
+      min-height: 230px;
+      padding: 16px 18px;
+      border: none;
+      outline: none;
+      resize: vertical;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.75;
+      word-break: break-all;
+    }
+
+    textarea.editor-textarea::placeholder {
+      color: var(--text-muted);
+      font-size: 14.5px;
+    }
+
+    /* 智能提示横幅 */
+    .smart-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 0 14px 10px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--info-bg);
+      border: 1px solid var(--info-border);
+      color: var(--info-fg);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .smart-banner.visible {
+      display: flex;
+    }
+
+    .smart-banner-btn {
+      border: none;
+      background: var(--info-fg);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .smart-banner-btn:hover {
+      opacity: 0.92;
+    }
+
+    /* 快捷糖码软键盘（解码模式显示） */
+    .tang-keypad {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      background: var(--bg-subtle);
+      border-top: 1px dashed var(--border-color);
+      flex-wrap: wrap;
+    }
+
+    .tang-keypad.visible {
+      display: flex;
+    }
+
+    .keypad-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-right: 2px;
+    }
+
+    .key-btn {
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      transition: transform 0.08s ease, background 0.15s ease;
+      user-select: none;
+    }
+
+    .key-btn:active {
+      transform: translateY(1px);
+    }
+
+    .key-btn.k-0:hover { background: var(--trit-0-bg); border-color: var(--trit-0-border); color: var(--trit-0-fg); }
+    .key-btn.k-1:hover { background: var(--trit-1-bg); border-color: var(--trit-1-border); color: var(--trit-1-fg); }
+    .key-btn.k-2:hover { background: var(--trit-2-bg); border-color: var(--trit-2-border); color: var(--trit-2-fg); }
+
+    .key-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      opacity: 0.7;
+    }
+
+    /* 中间转换操作栏 */
+    .center-divider {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 16px 10px;
+      background: var(--bg-subtle);
+      border-left: 1px solid var(--border-color);
+      border-right: 1px solid var(--border-color);
+    }
+
+    @media (max-width: 880px) {
+      .center-divider {
+        flex-direction: row;
+        border-left: none;
+        border-right: none;
+        border-top: 1px solid var(--border-color);
+        border-bottom: 1px solid var(--border-color);
+        padding: 10px 16px;
+        flex-wrap: wrap;
+      }
+    }
+
+    .convert-action-btn {
+      border: none;
+      background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 9px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 4px 12px rgba(217, 119, 6, 0.28);
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .convert-action-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(217, 119, 6, 0.36);
+    }
+
+    .convert-action-btn:active {
+      transform: translateY(0);
+    }
+
+    .mid-sub-btn {
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .mid-sub-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      background: var(--bg-hover);
+    }
+
+    /* 输出展示框 */
+    .output-display {
+      flex: 1;
+      min-height: 230px;
+      max-height: 440px;
+      overflow-y: auto;
+      padding: 16px 18px;
+      font-size: 16px;
+      line-height: 1.8;
+      word-break: break-all;
+      white-space: pre-wrap;
+      color: var(--text-primary);
+    }
+
+    .output-empty {
+      color: var(--text-muted);
+      font-size: 14.5px;
+      user-select: none;
+    }
+
+    /* 彩色高亮糖码字 */
+    .c-0 { color: var(--trit-0-fg); font-weight: 600; }
+    .c-1 { color: var(--trit-1-fg); font-weight: 600; }
+    .c-2 { color: var(--trit-2-fg); font-weight: 600; }
+    .c-sep { color: var(--text-muted); opacity: 0.55; margin: 0 1px; }
+
+    /* 错误提示卡 */
+    .error-box {
+      margin: 14px 16px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger-fg);
+      font-size: 13.5px;
+      line-height: 1.65;
+    }
+
+    .error-title {
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+      font-size: 14px;
+    }
+
+    .error-actions {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .error-fix-btn {
+      border: 1px solid var(--danger-border);
+      background: var(--bg-surface);
+      color: var(--danger-fg);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .error-fix-btn:hover {
+      background: var(--danger-bg);
+    }
+
+    /* 底部状态统计栏 */
+    .panel-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 18px;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-color);
+      font-size: 12px;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+    }
+
+    .stat-list {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .stat-item strong {
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-weight: 700;
+    }
+
+    .status-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .status-pill.ok {
+      background: var(--success-bg);
+      color: var(--success-fg);
+      border: 1px solid var(--success-border);
+    }
+
+    .status-pill.warn {
+      background: var(--danger-bg);
+      color: var(--danger-fg);
+      border: 1px solid var(--danger-border);
+    }
+
+    /* 下方两栏：字节透视台 + 单字节转换器 / 规则说明 */
+    .section-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-card);
+      margin-bottom: 22px;
+      overflow: hidden;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 15px 20px;
+      border-bottom: 1px solid var(--border-color);
+      background: var(--bg-subtle);
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-desc {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .section-body {
+      padding: 18px 20px;
+    }
+
+    /* 字符拆解网格 */
+    .breakdown-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 12px;
+    }
+
+    .char-card {
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      background: var(--bg-input);
+      padding: 12px 14px;
+      transition: border-color 0.16s ease;
+    }
+
+    .char-card:hover {
+      border-color: var(--border-strong);
+    }
+
+    .char-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed var(--border-color);
+    }
+
+    .char-glyph-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .char-glyph {
+      min-width: 36px;
+      height: 36px;
+      padding: 0 8px;
+      border-radius: 9px;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-size: 18px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .char-codepoint {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .char-byte-count {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .byte-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .byte-row {
+      display: grid;
+      grid-template-columns: 74px 66px 1fr;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+    }
+
+    .byte-dec {
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+      font-size: 11.5px;
+    }
+
+    .byte-tri {
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .byte-tang {
+      font-weight: 700;
+      text-align: right;
+      letter-spacing: 0.06em;
+    }
+
+    /* 表格视图 */
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table.byte-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    table.byte-table th,
+    table.byte-table td {
+      padding: 9px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    table.byte-table th {
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 12px;
+      background: var(--bg-subtle);
+    }
+
+    table.byte-table td.mono {
+      font-family: var(--font-mono);
+    }
+
+    .more-hint {
+      margin-top: 14px;
+      text-align: center;
+    }
+
+    /* 底部双卡片：单字节三进制实验器 + 规则与暗号提示 */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 880px) {
+      .bottom-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* 单字节实验器 */
+    .lab-box {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .lab-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .lab-number-input {
+      width: 96px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .lab-number-input:focus {
+      border-color: var(--accent);
+    }
+
+    .lab-slider {
+      flex: 1;
+      min-width: 140px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .trit-slots {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+    }
+
+    .trit-slot {
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 10px 6px;
+      text-align: center;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+      background: var(--bg-input);
+    }
+
+    .trit-slot:hover {
+      transform: translateY(-2px);
+    }
+
+    .trit-slot .slot-char {
+      font-size: 20px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .trit-slot .slot-digit {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      margin-top: 3px;
+    }
+
+    .trit-slot .slot-weight {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .lab-readout {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: 11px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      font-size: 13px;
+      flex-wrap: wrap;
+    }
+
+    .lab-readout code {
+      font-family: var(--font-mono);
+      font-weight: 700;
+    }
+
+    /* 规则说明列表 */
+    .rules-columns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 540px) {
+      .rules-columns {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .rule-block {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-color);
+    }
+
+    .rule-block h4 {
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 6px;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .rule-block ol {
+      padding-left: 18px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.7;
+    }
+
+    .prompt-quote {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.7;
+    }
+
+    .prompt-quote-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .prompt-example-code {
+      margin-top: 6px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      font-size: 12px;
+      color: var(--text-primary);
+      word-break: break-all;
+    }
+
+    /* 顶部轻提示 Toast */
+    .toast {
+      position: fixed;
+      bottom: 26px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--text-primary);
+      color: var(--bg-surface);
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 999;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 顶部标题与码表 -->
+    <header class="header">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">糖</div>
+        <div>
+          <h1 class="brand-title">
+            唐语言翻译器
+            <span class="brand-badge">UTF-8 · 六位三进制</span>
+          </h1>
+          <p class="brand-subtitle">1 字节 = 6 个糖码字 · 1 个汉字通常 = 18 字 · 暗号仅由「你、个、糖」组成</p>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <div class="codebook-pills" aria-label="唐语言码表">
+          <span class="codebook-label">码表</span>
+          <span class="trit-pill trit-0">你 <code>=0</code></span>
+          <span class="trit-pill trit-1">个 <code>=1</code></span>
+          <span class="trit-pill trit-2">糖 <code>=2</code></span>
+        </div>
+        <button type="button" class="icon-btn" id="themeToggleBtn" title="切换浅色/深色外观">
+          <span id="themeIcon">🌙</span>
+          <span id="themeText">深色</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 主翻译与转换工作台 -->
+    <main class="workbench-card">
+      <!-- 模式与示例控制栏 -->
+      <div class="workbench-topbar">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div class="mode-tabs" role="tablist" aria-label="翻译方向">
+            <button type="button" class="mode-tab active" id="tabEncode" role="tab" aria-selected="true">
+              原文 → 唐语暗号（编码）
+            </button>
+            <button type="button" class="mode-tab" id="tabDecode" role="tab" aria-selected="false">
+              唐语暗号 → 原文（解码）
+            </button>
+          </div>
+          <button type="button" class="swap-dir-btn" id="swapBtn" title="切换方向并互换输入/输出内容">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="topbar-actions">
+          <span class="preset-label">快捷示例：</span>
+          <button type="button" class="chip-btn" data-demo="nihao-encode">编码「你好」</button>
+          <button type="button" class="chip-btn" data-demo="nihao-pipe">解码带 | 示例</button>
+          <button type="button" class="chip-btn" data-demo="nihao-raw">解码连续示例</button>
+          <button type="button" class="chip-btn" data-demo="mix">中英 Emoji 混合</button>
+        </div>
+      </div>
+
+      <!-- 双栏编辑与结果 -->
+      <div class="translator-grid">
+        <!-- 左侧输入栏 -->
+        <section class="panel" aria-label="输入面板">
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <span class="panel-dot"></span>
+              <span class="panel-title" id="inputPanelTitle">原文输入</span>
+              <span class="panel-tag" id="inputPanelTag">支持任意汉字 / 英文 / Emoji</span>
+            </div>
+            <div class="panel-tools">
+              <button type="button" class="tool-btn" id="pasteBtn" title="从剪贴板粘贴">粘贴</button>
+              <button type="button" class="tool-btn" id="clearBtn" title="清空输入">清空</button>
+            </div>
+          </div>
+
+          <div class="editor-wrap">
+            <textarea
+              id="inputArea"
+              class="editor-textarea"
+              placeholder="在此输入要转换成唐语暗号的原文，例如：你好"
+              spellcheck="false"
+            ></textarea>
+
+            <!-- 智能识别提示条 -->
+            <div class="smart-banner" id="smartBanner">
+              <span id="smartBannerText">检测到输入内容是合法的唐语暗号，是否切换为解码模式？</span>
+              <button type="button" class="smart-banner-btn" id="smartBannerAction">切换解码</button>
+            </div>
+
+            <!-- 解码专用快捷糖码输入栏 -->
+            <div class="tang-keypad" id="tangKeypad">
+              <span class="keypad-label">点按输入：</span>
+              <button type="button" class="key-btn k-0" data-insert="你">你 <span class="key-sub">0</span></button>
+              <button type="button" class="key-btn k-1" data-insert="个">个 <span class="key-sub">1</span></button>
+              <button type="button" class="key-btn k-2" data-insert="糖">糖 <span class="key-sub">2</span></button>
+              <button type="button" class="key-btn" data-insert="|">| <span class="key-sub">分隔</span></button>
+              <button type="button" class="key-btn" id="keyBackspace">⌫ 退格</button>
+            </div>
+          </div>
+
+          <div class="panel-footer">
+            <div class="stat-list" id="inputStats">
+              <span class="stat-item">字数：<strong id="statInChars">0</strong></span>
+              <span class="stat-item">UTF-8 字节：<strong id="statInBytes">0</strong> B</span>
+            </div>
+            <span id="inputHintRight">实时转换已开启</span>
+          </div>
+        </section>
+
+        <!-- 中间转换按钮列 -->
+        <div class="center-divider">
+          <button type="button" class="convert-action-btn" id="convertNowBtn" title="立即执行转换">
+            <span id="convertBtnText">编码 →</span>
+          </button>
+          <button type="button" class="mid-sub-btn" id="swapContentBtn" title="切换编码/解码方向并互换内容">
+            ⇄ 互换
+          </button>
+          <button type="button" class="mid-sub-btn" id="nestBtn" title="将右侧结果放入左侧输入区（可套娃加密或继续解密）">
+            ← 移入输入
+          </button>
+        </div>
+
+        <!-- 右侧输出栏 -->
+        <section class="panel" aria-label="结果面板">
+          <div class="panel-header">
+            <div class="panel-title-group">
+              <span class="panel-dot output-dot"></span>
+              <span class="panel-title" id="outputPanelTitle">唐语暗号结果</span>
+              <span class="panel-tag" id="outputPanelTag">仅含 你·个·糖</span>
+            </div>
+            <div class="panel-tools">
+              <select id="formatSelect" class="format-select" title="选择暗号输出拼接格式">
+                <option value="none" selected>连续无空格（标准）</option>
+                <option value="pipe">按字节 | 分隔（每6字）</option>
+                <option value="space">按字节空格分隔（每6字）</option>
+                <option value="line18">按18字换行（每3字节）</option>
+              </select>
+              <button type="button" class="tool-btn active" id="colorToggleBtn" title="切换你/个/糖三色高亮显示（不影响复制纯文本）">
+                彩色字
+              </button>
+              <button type="button" class="tool-btn" id="copyWithHintBtn" title="连同破译规则提示一起复制，方便发给朋友猜谜">
+                带提示复制
+              </button>
+              <button type="button" class="tool-btn primary-tool" id="copyResultBtn">
+                复制结果
+              </button>
+            </div>
+          </div>
+
+          <div class="editor-wrap">
+            <div id="outputDisplay" class="output-display">
+              <span class="output-empty">转换结果将在这里实时显示…</span>
+            </div>
+          </div>
+
+          <div class="panel-footer">
+            <div class="stat-list" id="outputStats">
+              <span class="stat-item">糖码长度：<strong id="statOutLen">0</strong> 字</span>
+              <span class="stat-item">字节组数：<strong id="statOutGroups">0</strong> 组</span>
+            </div>
+            <span id="statusBadge"></span>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- 字节级 UTF-8 ↔ 三进制 ↔ 糖码 拆解透视台 -->
+    <section class="section-card" aria-label="字节级编码转换透视">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">
+            <span>🔍 字节级三进制转换明细</span>
+            <span class="section-desc" id="breakdownSummary">（实时拆解每个字符的 UTF-8 字节 ↔ 6 位三进制 ↔ 6 字糖码）</span>
+          </h2>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button type="button" class="chip-btn active" id="viewCardsBtn">按字符卡片</button>
+          <button type="button" class="chip-btn" id="viewTableBtn">逐字节表格</button>
+        </div>
+      </div>
+      <div class="section-body" id="breakdownBody">
+        <div class="output-empty" style="text-align:center; padding:18px 0;">
+          在上方输入任意内容或点击「快捷示例」，即可查看完整的 UTF-8 字节与六位三进制转换过程。
+        </div>
+      </div>
+    </section>
+
+    <!-- 底部辅助功能：单字节三进制实验器 + 规则与暗号提示卡 -->
+    <div class="bottom-grid">
+      <!-- 单字节三进制交互转换器 -->
+      <section class="section-card" style="margin-bottom:0;" aria-label="单字节三进制实验器">
+        <div class="section-header">
+          <h2 class="section-title">🧪 单字节 ↔ 六位三进制转换器</h2>
+          <span class="section-desc">点击下方 6 个糖码位可循环切换 你/个/糖</span>
+        </div>
+        <div class="section-body">
+          <div class="lab-box">
+            <div class="lab-controls">
+              <label for="labByteInput" style="font-size:13px; font-weight:700; color:var(--text-secondary);">十进制字节 (0–255)：</label>
+              <input type="number" id="labByteInput" class="lab-number-input" min="0" max="255" value="228" />
+              <input type="range" id="labByteSlider" class="lab-slider" min="0" max="255" value="228" />
+            </div>
+
+            <div class="trit-slots" id="labTritSlots">
+              <!-- 由 JS 渲染 6 个三进制位（权值 243, 81, 27, 9, 3, 1） -->
+            </div>
+
+            <div class="lab-readout" id="labReadout">
+              <!-- 由 JS 渲染实时计算公式与越界提示 -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 编解码规范与官方暗号提示 -->
+      <section class="section-card" style="margin-bottom:0;" aria-label="编码解码规则与暗号提示">
+        <div class="section-header">
+          <h2 class="section-title">📜 唐语言规范与暗号提示</h2>
+          <button type="button" class="chip-btn" id="copyRulePromptBtn">复制暗号提示语</button>
+        </div>
+        <div class="section-body">
+          <div class="rules-columns">
+            <div class="rule-block">
+              <h4>📤 编码流程（原文 → 唐语）</h4>
+              <ol>
+                <li>原文转为 <strong>UTF-8</strong> 字节序列</li>
+                <li>每字节转为 <strong>6 位三进制</strong>（不足补 0）</li>
+                <li>按 <code>你=0, 个=1, 糖=2</code> 逐位替换</li>
+                <li>全部连续拼接（默认不加空格）</li>
+              </ol>
+            </div>
+            <div class="rule-block">
+              <h4>📥 解码流程（唐语 → 原文）</h4>
+              <ol>
+                <li>自动去掉空格、换行与分隔符 <code>|</code></li>
+                <li>校验仅含「你/个/糖」且每 <strong>6 字一组</strong></li>
+                <li>按码表还原三进制 → 十进制字节（<strong>≤255</strong>）</li>
+                <li>全部字节按标准 <strong>UTF-8</strong> 还原原文</li>
+              </ol>
+            </div>
+          </div>
+
+          <div class="prompt-quote">
+            <div class="prompt-quote-head">
+              <span>💡 示例对照：「你好」（2 个汉字 = 6 字节 = 36 个糖码字）</span>
+            </div>
+            <div>暗号只由“你、个、糖”三个字组成。规则：你=0，个=1，糖=2；每6个字一组，把三进制数转成十进制，得到一个UTF-8字节；通常每18个字对应一个汉字。</div>
+            <div class="prompt-example-code">
+              <div><strong>分组：</strong>你糖糖个个你|你糖个你你你|你个糖糖糖个|你糖糖个个个|你糖你你个你|你糖个你你你</div>
+              <div style="margin-top:4px;"><strong>连续：</strong>你糖糖个个你你糖个你你你你个糖糖糖个你糖糖个个个你糖你你个你你糖个你你你</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 轻提示 -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ==================== 核心码表与预计算查表 ==================== */
+      const TRIT_CHARS = ['你', '个', '糖'];
+      const CHAR_TO_TRIT = { '你': 0, '个': 1, '糖': 2 };
+      const WEIGHTS = [243, 81, 27, 9, 3, 1];
+
+      // 预计算 0..255 每个字节对应的 6 位三进制字符串和 6 字糖码
+      const BYTE_TO_TERNARY = new Array(256);
+      const BYTE_TO_TANG = new Array(256);
+      for (let b = 0; b < 256; b++) {
+        const tri = b.toString(3).padStart(6, '0');
+        BYTE_TO_TERNARY[b] = tri;
+        let tang = '';
+        for (let i = 0; i < 6; i++) {
+          tang += TRIT_CHARS[tri.charCodeAt(i) - 48];
+        }
+        BYTE_TO_TANG[b] = tang;
+      }
+
+      const textEncoder = new TextEncoder();
+      const fatalUtf8Decoder = new TextDecoder('utf-8', { fatal: true });
+
+      /* ==================== 严格编码与解码算法 ==================== */
+
+      /**
+       * 编码：原文 -> UTF-8 字节 -> 6 位三进制 -> 你/个/糖
+       * @param {string} plainText
+       * @param {'none'|'pipe'|'space'|'line18'} formatMode
+       */
+      function encodeTang(plainText, formatMode) {
+        if (!plainText) {
+          return {
+            ok: true,
+            output: '',
+            rawContinuous: '',
+            bytes: new Uint8Array(0),
+            charCount: 0,
+            tangCharCount: 0
+          };
+        }
+
+        const bytes = textEncoder.encode(plainText);
+        const groups = new Array(bytes.length);
+        for (let i = 0; i < bytes.length; i++) {
+          groups[i] = BYTE_TO_TANG[bytes[i]];
+        }
+
+        const rawContinuous = groups.join('');
+        let output = rawContinuous;
+        if (formatMode === 'pipe') {
+          output = groups.join('|');
+        } else if (formatMode === 'space') {
+          output = groups.join(' ');
+        } else if (formatMode === 'line18') {
+          const lines = [];
+          for (let i = 0; i < groups.length; i += 3) {
+            lines.push(groups.slice(i, i + 3).join(''));
+          }
+          output = lines.join('\n');
+        }
+
+        // 按 Unicode 码点统计原文字数
+        let charCount = 0;
+        for (const _ of plainText) charCount++;
+
+        return {
+          ok: true,
+          output,
+          rawContinuous,
+          bytes,
+          charCount,
+          tangCharCount: bytes.length * 6
+        };
+      }
+
+      /**
+       * 解码：去掉空格、换行、| -> 校验字符集 -> 每 6 字一组 -> 三进制转十进制 (<=255) -> UTF-8 解码
+       * @param {string} cipherText
+       */
+      function decodeTang(cipherText) {
+        // 1. 去掉空格、换行、|（含各种空白符与半角竖线 |）
+        const cleaned = cipherText.replace(/[\s|]/g, '');
+
+        if (!cleaned) {
+          return {
+            ok: true,
+            empty: true,
+            output: '',
+            bytes: new Uint8Array(0),
+            cleanedLength: 0,
+            charCount: 0
+          };
+        }
+
+        // 2. 校验是否只包含“你、个、糖”
+        for (let i = 0; i < cleaned.length; i++) {
+          const ch = cleaned[i];
+          if (CHAR_TO_TRIT[ch] === undefined) {
+            const extraHint = ch === '｜'
+              ? '（检测到全角竖线「｜」，分隔符请使用半角「|」或直接删去）'
+              : '';
+            return {
+              ok: false,
+              errorType: 'INVALID_CHAR',
+              badChar: ch,
+              position: i + 1,
+              cleanedLength: cleaned.length,
+              message: `发现非法字符「${ch}」（位于有效序列第 ${i + 1} 字）${extraHint}。暗号只允许由“你、个、糖”三个字组成。`
+            };
+          }
+        }
+
+        // 3. 每 6 个字一组校验
+        if (cleaned.length % 6 !== 0) {
+          const rem = cleaned.length % 6;
+          const need = 6 - rem;
+          return {
+            ok: false,
+            errorType: 'BAD_LENGTH',
+            cleanedLength: cleaned.length,
+            message: `有效糖码共 ${cleaned.length} 个字，不是 6 的倍数（每 6 个字对应 1 个 UTF-8 字节，当前多出 ${rem} 个字，或还缺少 ${need} 个字）。`
+          };
+        }
+
+        // 4. 按码表还原三进制 -> 十进制字节，并校验 <= 255
+        const groupCount = cleaned.length / 6;
+        const bytes = new Uint8Array(groupCount);
+
+        for (let g = 0; g < groupCount; g++) {
+          const offset = g * 6;
+          let val = 0;
+          let triStr = '';
+          for (let k = 0; k < 6; k++) {
+            const digit = CHAR_TO_TRIT[cleaned[offset + k]];
+            triStr += digit;
+            val = val * 3 + digit;
+          }
+          if (val > 255) {
+            const chunk = cleaned.slice(offset, offset + 6);
+            return {
+              ok: false,
+              errorType: 'BYTE_OVERFLOW',
+              cleanedLength: cleaned.length,
+              message: `第 ${g + 1} 组糖码「${chunk}」还原为三进制 ${triStr} = 十进制 ${val}，超出单字节最大值 255（最大合法糖码为「个你你个个你」= 100110₃ = 255）。`
+            };
+          }
+          bytes[g] = val;
+        }
+
+        // 5. 全部字节按 UTF-8 严格解码
+        try {
+          const decodedText = fatalUtf8Decoder.decode(bytes);
+          let charCount = 0;
+          for (const _ of decodedText) charCount++;
+          return {
+            ok: true,
+            empty: false,
+            output: decodedText,
+            bytes,
+            cleanedLength: cleaned.length,
+            charCount
+          };
+        } catch (err) {
+          const hexPreview = Array.from(bytes.slice(0, 16))
+            .map(b => b.toString(16).toUpperCase().padStart(2, '0'))
+            .join(' ') + (bytes.length > 16 ? ' …' : '');
+          return {
+            ok: false,
+            errorType: 'INVALID_UTF8',
+            cleanedLength: cleaned.length,
+            message: `全部 ${bytes.length} 个字节均 ≤ 255，但无法组成合法的 UTF-8 文本（可能糖码有漏字、顺序错乱或截断）。字节预览：[${hexPreview}]`
+          };
+        }
+      }
+
+      /* ==================== UI 状态与 DOM 引用 ==================== */
+      const state = {
+        mode: 'encode',          // 'encode' | 'decode'
+        format: 'none',          // 'none' | 'pipe' | 'space' | 'line18'
+        colorize: true,          // 是否在编码结果中彩色渲染 你/个/糖
+        breakdownView: 'cards',  // 'cards' | 'table'
+        showAllBreakdown: false,
+        lastCleanOutput: '',
+        lastValidPlainText: '',
+        labTrits: [0, 2, 2, 1, 1, 0] // 默认 228 = 你糖糖个个你
+      };
+
+      const el = {
+        tabEncode: document.getElementById('tabEncode'),
+        tabDecode: document.getElementById('tabDecode'),
+        swapBtn: document.getElementById('swapBtn'),
+        swapContentBtn: document.getElementById('swapContentBtn'),
+        nestBtn: document.getElementById('nestBtn'),
+        convertNowBtn: document.getElementById('convertNowBtn'),
+        convertBtnText: document.getElementById('convertBtnText'),
+        inputPanelTitle: document.getElementById('inputPanelTitle'),
+        inputPanelTag: document.getElementById('inputPanelTag'),
+        outputPanelTitle: document.getElementById('outputPanelTitle'),
+        outputPanelTag: document.getElementById('outputPanelTag'),
+        inputArea: document.getElementById('inputArea'),
+        outputDisplay: document.getElementById('outputDisplay'),
+        smartBanner: document.getElementById('smartBanner'),
+        smartBannerText: document.getElementById('smartBannerText'),
+        smartBannerAction: document.getElementById('smartBannerAction'),
+        tangKeypad: document.getElementById('tangKeypad'),
+        keyBackspace: document.getElementById('keyBackspace'),
+        formatSelect: document.getElementById('formatSelect'),
+        colorToggleBtn: document.getElementById('colorToggleBtn'),
+        copyWithHintBtn: document.getElementById('copyWithHintBtn'),
+        copyResultBtn: document.getElementById('copyResultBtn'),
+        pasteBtn: document.getElementById('pasteBtn'),
+        clearBtn: document.getElementById('clearBtn'),
+        inputStats: document.getElementById('inputStats'),
+        outputStats: document.getElementById('outputStats'),
+        statusBadge: document.getElementById('statusBadge'),
+        breakdownBody: document.getElementById('breakdownBody'),
+        breakdownSummary: document.getElementById('breakdownSummary'),
+        viewCardsBtn: document.getElementById('viewCardsBtn'),
+        viewTableBtn: document.getElementById('viewTableBtn'),
+        themeToggleBtn: document.getElementById('themeToggleBtn'),
+        themeIcon: document.getElementById('themeIcon'),
+        themeText: document.getElementById('themeText'),
+        labByteInput: document.getElementById('labByteInput'),
+        labByteSlider: document.getElementById('labByteSlider'),
+        labTritSlots: document.getElementById('labTritSlots'),
+        labReadout: document.getElementById('labReadout'),
+        copyRulePromptBtn: document.getElementById('copyRulePromptBtn'),
+        toast: document.getElementById('toast')
+      };
+
+      /* ==================== 工具函数 ==================== */
+      let toastTimer = null;
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.classList.remove('show');
+        }, 2100);
+      }
+
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function colorizeTangHtml(tangText) {
+        let html = '';
+        for (let i = 0; i < tangText.length; i++) {
+          const ch = tangText[i];
+          if (ch === '你') html += '<span class="c-0">你</span>';
+          else if (ch === '个') html += '<span class="c-1">个</span>';
+          else if (ch === '糖') html += '<span class="c-2">糖</span>';
+          else if (ch === '|') html += '<span class="c-sep">|</span>';
+          else if (ch === '\n') html += '\n';
+          else html += escapeHtml(ch);
+        }
+        return html;
+      }
+
+      async function copyToClipboard(text, successMsg) {
+        if (!text) {
+          showToast('当前没有可复制的内容');
+          return;
+        }
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+            showToast(successMsg || '✓ 已复制到剪贴板');
+            return;
+          }
+        } catch (_) {
+          // 继续走本地 file:// 兼容回退方案
+        }
+        const temp = document.createElement('textarea');
+        temp.value = text;
+        temp.setAttribute('readonly', '');
+        temp.style.position = 'fixed';
+        temp.style.top = '-9999px';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        temp.setSelectionRange(0, temp.value.length);
+        try {
+          document.execCommand('copy');
+          showToast(successMsg || '✓ 已复制到剪贴板');
+        } catch (_) {
+          showToast('复制失败，请手动全选复制');
+        }
+        document.body.removeChild(temp);
+      }
+
+      /* ==================== 模式切换与主渲染 ==================== */
+      function setMode(newMode) {
+        state.mode = newMode;
+        state.showAllBreakdown = false;
+        const isEncode = newMode === 'encode';
+
+        el.tabEncode.classList.toggle('active', isEncode);
+        el.tabEncode.setAttribute('aria-selected', String(isEncode));
+        el.tabDecode.classList.toggle('active', !isEncode);
+        el.tabDecode.setAttribute('aria-selected', String(!isEncode));
+
+        el.inputPanelTitle.textContent = isEncode ? '原文输入' : '唐语暗号输入';
+        el.inputPanelTag.textContent = isEncode ? '支持任意汉字 / 英文 / Emoji' : '仅允许 你·个·糖（自动忽略空格/换行/|）';
+        el.inputArea.placeholder = isEncode
+          ? '在此输入要转换成唐语暗号的原文，例如：你好'
+          : '在此粘贴或输入唐语暗号（支持连续糖码或带 |、空格、换行），例如：你糖糖个个你|你糖个你你你|你个糖糖糖个';
+
+        el.outputPanelTitle.textContent = isEncode ? '唐语暗号结果' : '破译原文结果';
+        el.outputPanelTag.textContent = isEncode ? '你=0 · 个=1 · 糖=2' : 'UTF-8 解码文本';
+        el.convertBtnText.textContent = isEncode ? '编码 →' : '解码 →';
+
+        el.formatSelect.style.display = isEncode ? '' : 'none';
+        el.colorToggleBtn.style.display = isEncode ? '' : 'none';
+        el.copyWithHintBtn.style.display = isEncode ? '' : 'none';
+        el.tangKeypad.classList.toggle('visible', !isEncode);
+
+        runTranslation();
+      }
+
+      function checkSmartBanner(rawInput) {
+        el.smartBanner.classList.remove('visible');
+        if (!rawInput || !rawInput.trim()) return;
+
+        if (state.mode === 'encode') {
+          // 如果用户在「原文->唐语」模式下粘贴了一串纯合法糖码（>=6字且能成功解码为UTF-8），友好提示可一键切换解码
+          const cleaned = rawInput.replace(/[\s|]/g, '');
+          if (cleaned.length >= 6 && cleaned.length % 6 === 0 && /^[你个糖]+$/.test(cleaned)) {
+            const probe = decodeTang(rawInput);
+            if (probe.ok && !probe.empty) {
+              const preview = probe.output.length > 18 ? probe.output.slice(0, 18) + '…' : probe.output;
+              el.smartBannerText.textContent = `💡 检测到输入的是合法唐语暗号（可破译为「${preview}」），要切换为解码吗？`;
+              el.smartBannerAction.textContent = '一键破译';
+              el.smartBannerAction.onclick = () => setMode('decode');
+              el.smartBanner.classList.add('visible');
+            }
+          }
+        }
+      }
+
+      function runTranslation() {
+        const raw = el.inputArea.value;
+        checkSmartBanner(raw);
+
+        if (state.mode === 'encode') {
+          const res = encodeTang(raw, state.format);
+          state.lastCleanOutput = res.output;
+          state.lastValidPlainText = raw;
+
+          // 更新左侧统计
+          el.inputStats.innerHTML =
+            `<span class="stat-item">原文字数：<strong>${res.charCount}</strong></span>` +
+            `<span class="stat-item">UTF-8 字节：<strong>${res.bytes.length}</strong> B</span>`;
+
+          // 更新右侧统计与内容
+          el.outputStats.innerHTML =
+            `<span class="stat-item">糖码有效字数：<strong>${res.tangCharCount}</strong> 字</span>` +
+            `<span class="stat-item">字节组数：<strong>${res.bytes.length}</strong> 组</span>`;
+
+          if (!raw) {
+            el.outputDisplay.innerHTML = '<span class="output-empty">转换结果将在这里实时显示…</span>';
+            el.statusBadge.innerHTML = '';
+            renderBreakdown('');
+            return;
+          }
+
+          if (state.colorize) {
+            el.outputDisplay.innerHTML = colorizeTangHtml(res.output);
+          } else {
+            el.outputDisplay.textContent = res.output;
+          }
+
+          el.statusBadge.innerHTML = '<span class="status-pill ok">✓ 编码完成</span>';
+          renderBreakdown(raw);
+        } else {
+          // 解码模式
+          const cleaned = raw.replace(/[\s|]/g, '');
+          const rem = cleaned.length % 6;
+          const groupHint = rem === 0
+            ? `${cleaned.length / 6} 组`
+            : `${Math.floor(cleaned.length / 6)} 组（余 ${rem} 字，还差 ${6 - rem} 字）`;
+
+          el.inputStats.innerHTML =
+            `<span class="stat-item">总字符：<strong>${raw.length}</strong></span>` +
+            `<span class="stat-item">有效糖码：<strong>${cleaned.length}</strong> 字</span>` +
+            `<span class="stat-item">分组：<strong>${groupHint}</strong></span>`;
+
+          const res = decodeTang(raw);
+
+          if (res.ok && res.empty) {
+            state.lastCleanOutput = '';
+            state.lastValidPlainText = '';
+            el.outputDisplay.innerHTML = '<span class="output-empty">粘贴或输入「你、个、糖」暗号后，将在此还原原文…</span>';
+            el.outputStats.innerHTML =
+              `<span class="stat-item">破译字数：<strong>0</strong></span>` +
+              `<span class="stat-item">还原字节：<strong>0</strong> B</span>`;
+            el.statusBadge.innerHTML = '';
+            renderBreakdown('');
+            return;
+          }
+
+          if (!res.ok) {
+            state.lastCleanOutput = '';
+            state.lastValidPlainText = '';
+            el.statusBadge.innerHTML = '<span class="status-pill warn">✕ 暗号校验未通过</span>';
+            el.outputStats.innerHTML =
+              `<span class="stat-item">破译字数：<strong>—</strong></span>` +
+              `<span class="stat-item">还原字节：<strong>—</strong></span>`;
+
+            let fixBtnHtml = '';
+            if (res.errorType === 'INVALID_CHAR') {
+              const onlyTang = raw.replace(/[^你个糖]/g, '');
+              if (onlyTang.length > 0) {
+                fixBtnHtml =
+                  `<div class="error-actions">` +
+                  `<button type="button" class="error-fix-btn" id="stripInvalidBtn">仅提取其中的「你/个/糖」（共 ${onlyTang.length} 字）并重试</button>` +
+                  `<button type="button" class="error-fix-btn" id="switchEncodeFromErrBtn">把这段话当成原文去编码 →</button>` +
+                  `</div>`;
+              } else {
+                fixBtnHtml =
+                  `<div class="error-actions">` +
+                  `<button type="button" class="error-fix-btn" id="switchEncodeFromErrBtn">看起来不是糖码，切换为「原文 → 唐语」编码 →</button>` +
+                  `</div>`;
+              }
+            }
+
+            el.outputDisplay.innerHTML =
+              `<div class="error-box">` +
+              `<div class="error-title">⚠️ 无法解码该唐语暗号</div>` +
+              `<div>${escapeHtml(res.message)}</div>` +
+              fixBtnHtml +
+              `</div>`;
+
+            const stripBtn = document.getElementById('stripInvalidBtn');
+            if (stripBtn) {
+              stripBtn.onclick = () => {
+                el.inputArea.value = raw.replace(/[^你个糖|\s]/g, '');
+                runTranslation();
+              };
+            }
+            const swBtn = document.getElementById('switchEncodeFromErrBtn');
+            if (swBtn) {
+              swBtn.onclick = () => setMode('encode');
+            }
+
+            renderBreakdown('');
+            return;
+          }
+
+          // 解码成功
+          state.lastCleanOutput = res.output;
+          state.lastValidPlainText = res.output;
+          el.outputDisplay.textContent = res.output;
+          el.outputStats.innerHTML =
+            `<span class="stat-item">破译字数：<strong>${res.charCount}</strong></span>` +
+            `<span class="stat-item">UTF-8 字节：<strong>${res.bytes.length}</strong> B</span>`;
+          el.statusBadge.innerHTML = '<span class="status-pill ok">✓ 破译成功</span>';
+          renderBreakdown(res.output);
+        }
+      }
+
+      /* ==================== 字节级拆解透视渲染 ==================== */
+      function renderBreakdown(plainText) {
+        if (!plainText) {
+          el.breakdownSummary.textContent = '（实时拆解每个字符的 UTF-8 字节 ↔ 6 位三进制 ↔ 6 字糖码）';
+          el.breakdownBody.innerHTML =
+            '<div class="output-empty" style="text-align:center; padding:18px 0;">' +
+            '在上方输入任意内容或点击「快捷示例」，即可查看完整的 UTF-8 字节与六位三进制转换过程。' +
+            '</div>';
+          return;
+        }
+
+        const chars = Array.from(plainText);
+        const totalBytes = textEncoder.encode(plainText).length;
+        el.breakdownSummary.textContent = `（共 ${chars.length} 个字符 · ${totalBytes} 个 UTF-8 字节 · ${totalBytes * 6} 个糖码字）`;
+
+        const MAX_PREVIEW_CHARS = 36;
+        const shouldSlice = !state.showAllBreakdown && chars.length > MAX_PREVIEW_CHARS;
+        const visibleChars = shouldSlice ? chars.slice(0, MAX_PREVIEW_CHARS) : chars;
+
+        if (state.breakdownView === 'cards') {
+          let html = '<div class="breakdown-grid">';
+          for (let idx = 0; idx < visibleChars.length; idx++) {
+            const ch = visibleChars[idx];
+            const cp = ch.codePointAt(0);
+            const cpHex = 'U+' + cp.toString(16).toUpperCase().padStart(4, '0');
+            const chBytes = textEncoder.encode(ch);
+
+            let displayGlyph = escapeHtml(ch);
+            if (ch === ' ') displayGlyph = '␣';
+            else if (ch === '\n') displayGlyph = '↵';
+            else if (ch === '\t') displayGlyph = '⇥';
+
+            html += `<div class="char-card">`;
+            html += `<div class="char-card-head">`;
+            html += `<div class="char-glyph-box"><span class="char-glyph">${displayGlyph}</span><span class="char-codepoint">${cpHex}</span></div>`;
+            html += `<span class="char-byte-count">${chBytes.length} 字节 · ${chBytes.length * 6} 字</span>`;
+            html += `</div>`;
+            html += `<div class="byte-rows">`;
+            for (let bIdx = 0; bIdx < chBytes.length; bIdx++) {
+              const b = chBytes[bIdx];
+              const hex = '0x' + b.toString(16).toUpperCase().padStart(2, '0');
+              const tri = BYTE_TO_TERNARY[b];
+              const tangHtml = colorizeTangHtml(BYTE_TO_TANG[b]);
+              html += `<div class="byte-row">`;
+              html += `<span class="byte-dec">${hex} (${b})</span>`;
+              html += `<span class="byte-tri">${tri}₃</span>`;
+              html += `<span class="byte-tang">${tangHtml}</span>`;
+              html += `</div>`;
+            }
+            html += `</div></div>`;
+          }
+          html += '</div>';
+
+          if (shouldSlice) {
+            html += `<div class="more-hint"><button type="button" class="chip-btn" id="expandBreakdownBtn">展开全部 ${chars.length} 个字符明细</button></div>`;
+          }
+          el.breakdownBody.innerHTML = html;
+        } else {
+          // 逐字节表格视图
+          let html = '<div class="table-wrap"><table class="byte-table"><thead><tr>' +
+            '<th>字节序号</th><th>所属字符</th><th>十六进制</th><th>十进制 (≤255)</th><th>6 位三进制</th><th>对应 6 字糖码</th>' +
+            '</tr></thead><tbody>';
+
+          let byteIndex = 1;
+          for (let idx = 0; idx < visibleChars.length; idx++) {
+            const ch = visibleChars[idx];
+            const chBytes = textEncoder.encode(ch);
+            let displayGlyph = escapeHtml(ch);
+            if (ch === ' ') displayGlyph = '␣ (空格)';
+            else if (ch === '\n') displayGlyph = '↵ (换行)';
+
+            for (let bIdx = 0; bIdx < chBytes.length; bIdx++) {
+              const b = chBytes[bIdx];
+              const hex = '0x' + b.toString(16).toUpperCase().padStart(2, '0');
+              html += `<tr>` +
+                `<td class="mono">#${byteIndex++}</td>` +
+                `<td><strong>${displayGlyph}</strong> <span style="color:var(--text-muted);font-size:11.5px;">(${bIdx + 1}/${chBytes.length})</span></td>` +
+                `<td class="mono">${hex}</td>` +
+                `<td class="mono">${b}</td>` +
+                `<td class="mono">${BYTE_TO_TERNARY[b]}</td>` +
+                `<td style="font-weight:700;letter-spacing:0.08em;">${colorizeTangHtml(BYTE_TO_TANG[b])}</td>` +
+                `</tr>`;
+            }
+          }
+          html += '</tbody></table></div>';
+          if (shouldSlice) {
+            html += `<div class="more-hint"><button type="button" class="chip-btn" id="expandBreakdownBtn">展开全部 ${chars.length} 个字符的字节明细</button></div>`;
+          }
+          el.breakdownBody.innerHTML = html;
+        }
+
+        const expandBtn = document.getElementById('expandBreakdownBtn');
+        if (expandBtn) {
+          expandBtn.onclick = () => {
+            state.showAllBreakdown = true;
+            renderBreakdown(plainText);
+          };
+        }
+      }
+
+      /* ==================== 单字节 ↔ 六位三进制实验器 ==================== */
+      function setLabFromByte(byteVal) {
+        const clamped = Math.max(0, Math.min(255, Math.floor(Number(byteVal) || 0)));
+        const tri = BYTE_TO_TERNARY[clamped];
+        for (let i = 0; i < 6; i++) {
+          state.labTrits[i] = Number(tri[i]);
+        }
+        renderLab();
+      }
+
+      function renderLab() {
+        let val = 0;
+        for (let i = 0; i < 6; i++) {
+          val += state.labTrits[i] * WEIGHTS[i];
+        }
+
+        const isValid = val <= 255;
+        if (isValid) {
+          el.labByteInput.value = String(val);
+          el.labByteSlider.value = String(val);
+        }
+
+        let slotsHtml = '';
+        for (let i = 0; i < 6; i++) {
+          const d = state.labTrits[i];
+          const ch = TRIT_CHARS[d];
+          slotsHtml +=
+            `<div class="trit-slot trit-${d}" data-slot="${i}" title="点击切换该位的 你(0)/个(1)/糖(2)">` +
+            `<div class="slot-char">${ch}</div>` +
+            `<div class="slot-digit">= ${d}</div>` +
+            `<div class="slot-weight">3<sup>${5 - i}</sup> (${WEIGHTS[i]})</div>` +
+            `</div>`;
+        }
+        el.labTritSlots.innerHTML = slotsHtml;
+
+        const triStr = state.labTrits.join('');
+        const tangStr = state.labTrits.map(d => TRIT_CHARS[d]).join('');
+        const hexStr = '0x' + val.toString(16).toUpperCase().padStart(2, '0');
+
+        if (isValid) {
+          const asciiHint = (val >= 32 && val <= 126) ? ` · ASCII '${String.fromCharCode(val)}'` : '';
+          el.labReadout.innerHTML =
+            `<span>糖码：<strong>${colorizeTangHtml(tangStr)}</strong> · 三进制：<code>${triStr}₃</code></span>` +
+            `<span class="status-pill ok">十进制 ${val} (${hexStr}${escapeHtml(asciiHint)}) ≤ 255 合法</span>`;
+        } else {
+          el.labReadout.innerHTML =
+            `<span>糖码：<strong>${colorizeTangHtml(tangStr)}</strong> · 三进制：<code>${triStr}₃</code></span>` +
+            `<span class="status-pill warn">十进制 ${val} &gt; 255（超出单字节上限，解码时会被拦截）</span>`;
+        }
+
+        el.labTritSlots.querySelectorAll('.trit-slot').forEach(slot => {
+          slot.addEventListener('click', () => {
+            const idx = Number(slot.getAttribute('data-slot'));
+            state.labTrits[idx] = (state.labTrits[idx] + 1) % 3;
+            renderLab();
+          });
+        });
+      }
+
+      /* ==================== 事件绑定 ==================== */
+      el.tabEncode.addEventListener('click', () => setMode('encode'));
+      el.tabDecode.addEventListener('click', () => setMode('decode'));
+
+      function handleSwapDirectionAndContent() {
+        el.swapBtn.classList.toggle('rotated');
+        const nextMode = state.mode === 'encode' ? 'decode' : 'encode';
+        const prevOutput = state.lastCleanOutput;
+        setMode(nextMode);
+        if (prevOutput) {
+          el.inputArea.value = prevOutput;
+          runTranslation();
+        }
+      }
+
+      el.swapBtn.addEventListener('click', handleSwapDirectionAndContent);
+      el.swapContentBtn.addEventListener('click', handleSwapDirectionAndContent);
+
+      el.nestBtn.addEventListener('click', () => {
+        if (!state.lastCleanOutput) {
+          showToast('当前右侧还没有可用结果');
+          return;
+        }
+        el.inputArea.value = state.lastCleanOutput;
+        runTranslation();
+        showToast(state.mode === 'encode' ? '已移入输入区（已套娃再编码一层）' : '已将破译结果移入输入区');
+      });
+
+      el.convertNowBtn.addEventListener('click', () => {
+        runTranslation();
+        showToast(state.mode === 'encode' ? '✓ 已编码为唐语暗号' : '✓ 已执行唐语解码');
+      });
+
+      el.inputArea.addEventListener('input', runTranslation);
+
+      el.formatSelect.addEventListener('change', () => {
+        state.format = el.formatSelect.value;
+        runTranslation();
+      });
+
+      el.colorToggleBtn.addEventListener('click', () => {
+        state.colorize = !state.colorize;
+        el.colorToggleBtn.classList.toggle('active', state.colorize);
+        runTranslation();
+      });
+
+      el.copyResultBtn.addEventListener('click', () => {
+        copyToClipboard(state.lastCleanOutput, '✓ 结果已复制到剪贴板');
+      });
+
+      const RULE_HINT_TEXT =
+        '暗号只由“你、个、糖”三个字组成。\n' +
+        '规则：你=0，个=1，糖=2；每6个字一组，把三进制数转成十进制，得到一个UTF-8字节；通常每18个字对应一个汉字。';
+
+      el.copyWithHintBtn.addEventListener('click', () => {
+        if (!state.lastCleanOutput) {
+          showToast('请先输入原文生成暗号');
+          return;
+        }
+        const bundle = `【唐语暗号】\n${state.lastCleanOutput}\n\n【破译提示】\n${RULE_HINT_TEXT}`;
+        copyToClipboard(bundle, '✓ 已复制暗号与破译提示');
+      });
+
+      el.copyRulePromptBtn.addEventListener('click', () => {
+        copyToClipboard(RULE_HINT_TEXT, '✓ 已复制暗号规则提示语');
+      });
+
+      el.clearBtn.addEventListener('click', () => {
+        el.inputArea.value = '';
+        el.inputArea.focus();
+        runTranslation();
+      });
+
+      el.pasteBtn.addEventListener('click', async () => {
+        try {
+          if (navigator.clipboard && navigator.clipboard.readText) {
+            const clip = await navigator.clipboard.readText();
+            if (clip) {
+              el.inputArea.value = clip;
+              runTranslation();
+              showToast('✓ 已从剪贴板粘贴');
+              return;
+            }
+          }
+        } catch (_) {
+          // 本地 file:// 权限限制时礼貌提示快捷键
+        }
+        el.inputArea.focus();
+        showToast('请直接按 Ctrl+V（或长按输入框）粘贴');
+      });
+
+      // 解码软键盘
+      el.tangKeypad.querySelectorAll('[data-insert]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const ch = btn.getAttribute('data-insert');
+          const ta = el.inputArea;
+          const start = ta.selectionStart ?? ta.value.length;
+          const end = ta.selectionEnd ?? ta.value.length;
+          ta.value = ta.value.slice(0, start) + ch + ta.value.slice(end);
+          ta.focus();
+          ta.setSelectionRange(start + ch.length, start + ch.length);
+          runTranslation();
+        });
+      });
+
+      el.keyBackspace.addEventListener('click', () => {
+        const ta = el.inputArea;
+        const start = ta.selectionStart ?? ta.value.length;
+        const end = ta.selectionEnd ?? ta.value.length;
+        if (start !== end) {
+          ta.value = ta.value.slice(0, start) + ta.value.slice(end);
+          ta.setSelectionRange(start, start);
+        } else if (start > 0) {
+          let step = 1;
+          if (start >= 2) {
+            const hi = ta.value.charCodeAt(start - 2);
+            const lo = ta.value.charCodeAt(start - 1);
+            if (hi >= 0xD800 && hi <= 0xDBFF && lo >= 0xDC00 && lo <= 0xDFFF) {
+              step = 2;
+            }
+          }
+          ta.value = ta.value.slice(0, start - step) + ta.value.slice(end);
+          ta.setSelectionRange(start - step, start - step);
+        }
+        ta.focus();
+        runTranslation();
+      });
+
+      // 快捷示例按钮
+      document.querySelectorAll('[data-demo]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const kind = btn.getAttribute('data-demo');
+          if (kind === 'nihao-encode') {
+            el.formatSelect.value = 'none';
+            state.format = 'none';
+            setMode('encode');
+            el.inputArea.value = '你好';
+          } else if (kind === 'nihao-pipe') {
+            setMode('decode');
+            el.inputArea.value = '你糖糖个个你|你糖个你你你|你个糖糖糖个|你糖糖个个个|你糖你你个你|你糖个你你你';
+          } else if (kind === 'nihao-raw') {
+            setMode('decode');
+            el.inputArea.value = '你糖糖个个你你糖个你你你你个糖糖糖个你糖糖个个个你糖你你个你你糖个你你你';
+          } else if (kind === 'mix') {
+            el.formatSelect.value = 'none';
+            state.format = 'none';
+            setMode('encode');
+            el.inputArea.value = '你好，糖！🍬 Hi 2026';
+          }
+          runTranslation();
+        });
+      });
+
+      // 拆解视图切换
+      el.viewCardsBtn.addEventListener('click', () => {
+        state.breakdownView = 'cards';
+        el.viewCardsBtn.classList.add('active');
+        el.viewTableBtn.classList.remove('active');
+        renderBreakdown(state.lastValidPlainText);
+      });
+
+      el.viewTableBtn.addEventListener('click', () => {
+        state.breakdownView = 'table';
+        el.viewTableBtn.classList.add('active');
+        el.viewCardsBtn.classList.remove('active');
+        renderBreakdown(state.lastValidPlainText);
+      });
+
+      // 单字节实验器输入联动
+      el.labByteInput.addEventListener('input', () => {
+        setLabFromByte(el.labByteInput.value);
+      });
+      el.labByteSlider.addEventListener('input', () => {
+        setLabFromByte(el.labByteSlider.value);
+      });
+
+      // 主题切换（安全兼容 file:// 下 localStorage 权限）
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        const isDark = theme === 'dark';
+        el.themeIcon.textContent = isDark ? '☀️' : '🌙';
+        el.themeText.textContent = isDark ? '浅色' : '深色';
+        try {
+          localStorage.setItem('tang_translator_theme', theme);
+        } catch (_) {}
+      }
+
+      el.themeToggleBtn.addEventListener('click', () => {
+        const cur = document.documentElement.getAttribute('data-theme') || 'light';
+        applyTheme(cur === 'dark' ? 'light' : 'dark');
+      });
+
+      try {
+        const saved = localStorage.getItem('tang_translator_theme');
+        if (saved === 'dark' || saved === 'light') {
+          applyTheme(saved);
+        }
+      } catch (_) {}
+
+      /* ==================== 初始化默认演示 ==================== */
+      renderLab();
+      el.inputArea.value = '你好';
+      runTranslation();
+    })();
+  </script>
+</body>
+</html>
